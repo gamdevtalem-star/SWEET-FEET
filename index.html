@@ -1,0 +1,286 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SWEET FEET</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #fff5fa;
+  color: #292033;
+}
+header {
+  background: linear-gradient(120deg,#ff70ae,#a879ff);
+  color: white;
+  padding: 25px 15px;
+  text-align: center;
+}
+header h1 { font-size: 38px; margin: 0; }
+header p { margin-bottom: 0; }
+main { max-width: 650px; margin: 25px auto; padding: 0 14px; }
+.card {
+  background: white;
+  border-radius: 16px;
+  padding: 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 3px 14px #e8c9dc66;
+}
+input, textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #e7c8dd;
+  border-radius: 10px;
+  font: inherit;
+  margin: 6px 0;
+}
+textarea { min-height: 95px; resize: vertical; }
+button {
+  border: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  background: #f2e3ff;
+  color: #653a83;
+  font-weight: bold;
+  margin: 3px;
+}
+button.primary {
+  background: #ec69ad;
+  color: white;
+}
+button:hover { filter: brightness(.96); }
+.tabs { display:flex; gap:8px; }
+.tabs button.active { background:#a879ff; color:white; }
+.post {
+  background: white;
+  border-radius: 15px;
+  padding: 17px;
+  margin-bottom: 14px;
+  box-shadow: 0 3px 12px #e8c9dc66;
+}
+.post-head { display:flex; align-items:center; gap:10px; }
+.avatar {
+  background:#f6d9ed;
+  border-radius:50%;
+  width:40px;
+  height:40px;
+  display:grid;
+  place-items:center;
+  font-size:20px;
+}
+.post-text {
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  margin:17px 0;
+}
+.small { font-size:12px; color:#907c96; }
+.comment {
+  background:#fff3fa;
+  padding:10px;
+  border-radius:9px;
+  margin:7px 0;
+  font-size:14px;
+}
+footer { text-align:center; padding:25px; color:#997e9b; }
+.hidden { display:none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🍬 SWEET FEET 🦶</h1>
+  <p>Stay sweet. Stay random.</p>
+</header>
+
+<main>
+  <section class="card">
+    <h3>👤 Your Profile</h3>
+    <input id="username" maxlength="20" placeholder="Choose a username">
+    <button class="primary" onclick="saveName()">Save Username</button>
+    <p class="small" id="profile">Posting as Guest</p>
+  </section>
+
+  <section class="card">
+    <h3>🍭 Create a Post</h3>
+    <textarea id="postText" maxlength="500"
+      placeholder="What's on your mind?"></textarea>
+    <button class="primary" onclick="createPost()">＋ Publish Post</button>
+  </section>
+
+  <div class="tabs">
+    <button class="active" id="newTab" onclick="changeSort('new')">🌎 New</button>
+    <button id="topTab" onclick="changeSort('top')">🔥 Popular</button>
+  </div>
+
+  <h3 id="feedTitle">Latest Posts</h3>
+  <div id="feed"></div>
+</main>
+
+<footer>
+  SWEET FEET © 2026 · The internet's sweetest corner 🍬
+</footer>
+
+<script>
+let username = localStorage.getItem('sf_username') || 'Guest';
+let posts = JSON.parse(localStorage.getItem('sf_posts') || '[]');
+let sort = 'new';
+let nextId = Math.max(0,...posts.map(p=>p.id))+1;
+
+function saveData() {
+  localStorage.setItem('sf_username',username);
+  localStorage.setItem('sf_posts',JSON.stringify(posts));
+}
+
+function safe(s) {
+  return String(s).replace(/[&<>"']/g,c=>({
+    '&':'&amp;','<':'&lt;','>':'&gt;',
+    '"':'&quot;',"'":'&#39;'
+  })[c]);
+}
+
+function saveName() {
+  let n=document.getElementById('username').value.trim();
+  if(!n) return;
+  username=n.slice(0,20);
+  saveData();
+  render();
+}
+
+function createPost() {
+  let text=document.getElementById('postText').value.trim();
+  if(!text) return;
+
+  posts.push({
+    id:nextId++,
+    user:username,
+    text:text,
+    likes:0,
+    liked:false,
+    comments:[],
+    time:Date.now()
+  });
+
+  document.getElementById('postText').value='';
+  saveData();
+  changeSort('new');
+}
+
+function editPost(id) {
+  let post=posts.find(p=>p.id===id);
+  if(!post || post.user!==username) return;
+
+  let updated=prompt('Edit your post:',post.text);
+  if(updated===null) return;
+  updated=updated.trim();
+  if(!updated || updated.length>500) return;
+
+  post.text=updated;
+  saveData();
+  render();
+}
+
+function deletePost(id) {
+  let post=posts.find(p=>p.id===id);
+  if(!post || post.user!==username) return;
+  if(!confirm('Delete this post?')) return;
+
+  posts=posts.filter(p=>p.id!==id);
+  saveData();
+  render();
+}
+
+function likePost(id) {
+  let p=posts.find(p=>p.id===id);
+  if(!p) return;
+  p.liked=!p.liked;
+  p.likes+=p.liked?1:-1;
+  saveData();
+  render();
+}
+
+function addComment(id) {
+  let p=posts.find(p=>p.id===id);
+  if(!p) return;
+  let input=document.getElementById('comment-'+id);
+  let text=input.value.trim();
+  if(!text || text.length>200) return;
+
+  p.comments.push({user:username,text});
+  saveData();
+  render();
+}
+
+function changeSort(value) {
+  sort=value;
+  document.getElementById('newTab').classList.toggle('active',value==='new');
+  document.getElementById('topTab').classList.toggle('active',value==='top');
+  document.getElementById('feedTitle').textContent=
+    value==='new'?'Latest Posts':'Popular Posts';
+  render();
+}
+
+function render() {
+  document.getElementById('profile').textContent='Posting as '+username;
+  document.getElementById('username').value=username==='Guest'?'':username;
+
+  let sorted=[...posts].sort((a,b)=>
+    sort==='new'?b.time-a.time:b.likes-a.likes
+  );
+
+  let feed=document.getElementById('feed');
+
+  if(!sorted.length) {
+    feed.innerHTML='<div class="card">🍬 No posts yet. Be the first!</div>';
+    return;
+  }
+
+  feed.innerHTML=sorted.map(p=>`
+    <article class="post">
+      <div class="post-head">
+        <div class="avatar">🦶</div>
+        <div style="flex:1">
+          <b>${safe(p.user)}</b>
+          <div class="small">${new Date(p.time).toLocaleString()}</div>
+        </div>
+        ${p.user===username?`
+          <button onclick="editPost(${p.id})">✏️ Edit</button>
+          <button onclick="deletePost(${p.id})">🗑️</button>
+        `:''}
+      </div>
+
+      <div class="post-text">${safe(p.text)}</div>
+
+      <button onclick="likePost(${p.id})">
+        ${p.liked?'❤️':'🤍'} ${p.likes}
+      </button>
+      <button onclick="toggleComments(${p.id})">
+        💬 ${p.comments.length} Comments
+      </button>
+
+      <div id="comments-area-${p.id}" class="hidden">
+        ${p.comments.map(c=>`
+          <div class="comment">
+            <b>${safe(c.user)}</b><br>${safe(c.text)}
+          </div>
+        `).join('')}
+        <input id="comment-${p.id}" maxlength="200"
+          placeholder="Write a comment...">
+        <button onclick="addComment(${p.id})">Send</button>
+      </div>
+    </article>
+  `).join('');
+}
+
+function toggleComments(id) {
+  let el=document.getElementById('comments-area-'+id);
+  el.classList.toggle('hidden');
+}
+
+render();
+</script>
+</body>
+</html>
